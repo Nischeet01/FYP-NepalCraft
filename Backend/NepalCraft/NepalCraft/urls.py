@@ -17,14 +17,16 @@ Including another URLconf
 from django.contrib import admin
 from django.urls import path, include
 from rest_framework.routers import DefaultRouter
-from shop.views import ProductViewSet, CategoryViewSet, CoCreateRequestViewSet
+from shop.views import ProductViewSet, CategoryViewSet, CoCreateRequestViewSet, QuizRecommendationViewSet, ExpertQuizView
 
 router = DefaultRouter()
 router.register(r"products", ProductViewSet, basename="product")
 router.register(r"categories", CategoryViewSet, basename="category")
 router.register(r"co-create", CoCreateRequestViewSet, basename="co-create")
+router.register(r"quiz", QuizRecommendationViewSet, basename="quiz")
 
 urlpatterns = [
     path("admin/", admin.site.urls),
     path("api/", include(router.urls)),
+    path("api/expert-quiz/", ExpertQuizView.as_view(), name="expert-quiz"),
 ]

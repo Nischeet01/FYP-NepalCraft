@@ -74,3 +74,28 @@ export async function getJSON(endpoint: string) {
   }
   return res.json();
 }
+
+// Expert System Quiz API
+export interface ExpertQuizAnswers {
+  style: 'traditional' | 'modern';
+  budget: 'low' | 'medium' | 'high';
+  interest: 'fashion' | 'home' | 'art' | 'jewelry';
+  eco_friendly: 'yes' | 'no';
+  gift_purpose: 'yes' | 'no';
+  artisan_support: 'yes' | 'no';
+}
+
+export interface ExpertQuizResponse {
+  recommendations: ProductWithConfidence[];
+  reasoning: string;
+  confidence: number;
+  rules_applied: string[];
+  count: number;
+}
+
+export interface ProductWithConfidence extends Product {
+  confidence: number;
+}
+
+export const postExpertQuiz = (answers: ExpertQuizAnswers, limit: number = 10): Promise<ExpertQuizResponse> => 
+  postJSON('/api/quiz/get_recommendations/', { answers, limit });

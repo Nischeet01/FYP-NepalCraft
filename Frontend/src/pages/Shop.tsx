@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { getProducts, Product } from "@/lib/api";
+import { getProducts, Product, productImageSrc } from "@/lib/api";
 import { Link } from "react-router-dom";
 
 export default function Shop() {
@@ -23,9 +23,10 @@ export default function Shop() {
             className="border rounded-xl p-4 bg-white shadow-sm hover:shadow-lg hover:scale-[1.02] transition-transform duration-200 block"
           >
             <img
-              src={product.image_url}
+              src={productImageSrc(product)}
               alt={product.name}
               className="rounded-lg mb-3 h-48 w-full object-cover"
+              onError={(e) => { (e.currentTarget as HTMLImageElement).src = "/placeholder.svg"; }}
             />
 
             {/* Category + rating */}

@@ -8,17 +8,20 @@ export default function Checkout() {
 
   if (!product) {
     return (
-      <div className="max-w-3xl mx-auto p-6 text-center">
+      <div className="container py-10">
+        <div className="max-w-3xl mx-auto text-center">
         <h1 className="text-2xl font-bold mb-4">No product selected</h1>
         <Link to="/shop" className="text-green-700 underline">
           Go back to Shop
         </Link>
+        </div>
       </div>
     );
   }
 
   return (
-    <div className="max-w-3xl mx-auto p-6">
+    <div className="container py-10">
+      <div className="max-w-3xl mx-auto">
       <h1 className="text-3xl font-bold mb-6">Checkout</h1>
 
       <div className="border rounded-lg p-6 shadow-sm bg-white mb-6">
@@ -75,6 +78,7 @@ export default function Checkout() {
           Confirm Purchase
         </button>
       </form>
+      </div>
     </div>
   );
 }

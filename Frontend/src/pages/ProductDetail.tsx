@@ -1,6 +1,6 @@
 import { useParams, Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { getProduct, getProducts, Product } from "@/lib/api";
+import { getProduct, getProducts, Product, productImageSrc } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { useNavigate } from "react-router-dom";
 import { useCart } from "@/context/CartContext";
@@ -31,13 +31,15 @@ export default function ProductDetail() {
   );
 
   return (
-    <div className="max-w-4xl mx-auto p-6">
+    <div className="container py-10">
+      <div className="max-w-4xl mx-auto">
       {/* Product Section */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
         <img
-          src={product.image_url}
+          src={productImageSrc(product)}
           alt={product.name}
           className="rounded-xl shadow-md w-full object-cover"
+          onError={(e) => { (e.currentTarget as HTMLImageElement).src = "/placeholder.svg"; }}
         />
 
         <div>
@@ -95,9 +97,10 @@ export default function ProductDetail() {
                 className="border rounded-xl p-3 bg-white shadow-sm hover:shadow-md hover:scale-[1.02] transition-transform duration-200 block"
               >
                 <img
-                  src={item.image_url}
+                  src={productImageSrc(item)}
                   alt={item.name}
                   className="rounded-lg mb-2 h-40 w-full object-cover"
+                  onError={(e) => { (e.currentTarget as HTMLImageElement).src = "/placeholder.svg"; }}
                 />
                 <p className="font-medium">{item.name}</p>
                 <p className="text-sm text-gray-600">Rs {item.price}</p>
@@ -106,6 +109,7 @@ export default function ProductDetail() {
           </div>
         </div>
       )}
+      </div>
     </div>
   );
 }

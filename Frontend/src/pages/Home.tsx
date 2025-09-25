@@ -45,7 +45,7 @@ const Home = () => {
     <div className="min-h-screen">
       {/* Hero Section */}
       <section className="relative py-20 lg:py-32">
-        <div className="container mx-auto px-4">
+        <div className="container">
           <div className="grid lg:grid-cols-2 gap-12 items-center">
             <div className="space-y-8">
               <div className="space-y-4">
@@ -102,7 +102,7 @@ const Home = () => {
 
       {/* Featured Crafts */}
       <section className="py-20 bg-muted/30">
-        <div className="container mx-auto px-4">
+        <div className="container">
           <div className="text-center space-y-4 mb-12">
             <h2 className="text-3xl lg:text-4xl font-playfair font-bold text-primary">
               Featured Crafts
@@ -153,7 +153,7 @@ const Home = () => {
 
       {/* Call to Action */}
       <section className="py-20">
-        <div className="container mx-auto px-4">
+        <div className="container">
           <div className="max-w-4xl mx-auto text-center space-y-8">
             <h2 className="text-3xl lg:text-4xl font-playfair font-bold text-primary nepal-text-balance">
               Discover Your Perfect Craft

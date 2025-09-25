@@ -69,7 +69,8 @@ async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
 
 
   return (
-    <div className="max-w-2xl mx-auto py-10 px-4">
+    <div className="container py-10">
+      <div className="max-w-2xl mx-auto">
       <h1 className="text-3xl font-bold mb-6">Co-Create with Us</h1>
 
       {/* Form */}
@@ -100,6 +101,7 @@ async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
           </li>
         ))}
       </ul>
+      </div>
     </div>
   );
 }

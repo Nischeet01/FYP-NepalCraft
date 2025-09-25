@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
 import { Badge } from '@/components/ui/badge';
-import { postExpertQuiz, ExpertQuizAnswers, ExpertQuizResponse, ProductWithConfidence } from '@/lib/api';
+import { postExpertQuiz, ExpertQuizAnswers, ExpertQuizResponse, ProductWithConfidence, productImageSrc } from '@/lib/api';
 
 interface QuestionOption {
   id: string;
@@ -333,9 +333,10 @@ export default function Quiz() {
                         >
                           <div className="aspect-square rounded-t-lg overflow-hidden mb-4">
                             <img
-                              src={product.image_url}
+                              src={productImageSrc(product)}
                               alt={product.name}
                               className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                              onError={(e) => { (e.currentTarget as HTMLImageElement).src = "/placeholder.svg"; }}
                             />
                           </div>
                           

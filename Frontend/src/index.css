@@ -110,6 +110,10 @@
 }
 
 @layer base {
+  html {
+    /* Reserve scrollbar space to avoid horizontal content shift differences between pages */
+    scrollbar-gutter: stable both-edges;
+  }
   * {
     @apply border-border;
   }

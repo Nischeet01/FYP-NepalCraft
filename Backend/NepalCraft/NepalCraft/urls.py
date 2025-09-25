@@ -16,8 +16,14 @@ Including another URLconf
 """
 from django.contrib import admin
 from django.urls import path, include
+from django.conf import settings
+from django.conf.urls.static import static
 from rest_framework.routers import DefaultRouter
-from shop.views import ProductViewSet, CategoryViewSet, CoCreateRequestViewSet, QuizRecommendationViewSet, ExpertQuizView
+from shop.views import (
+    ProductViewSet, CategoryViewSet, CoCreateRequestViewSet, QuizRecommendationViewSet, ExpertQuizView,
+    RegisterView, UserView, CustomTokenObtainPairView, CustomTokenRefreshView, CustomTokenBlacklistView,
+    PasswordResetView, PasswordResetConfirmView, EmailVerificationView, SendVerificationEmailView
+)
 
 router = DefaultRouter()
 router.register(r"products", ProductViewSet, basename="product")
@@ -29,4 +35,19 @@ urlpatterns = [
     path("admin/", admin.site.urls),
     path("api/", include(router.urls)),
     path("api/expert-quiz/", ExpertQuizView.as_view(), name="expert-quiz"),
+    # Authentication endpoints
+    path("api/register/", RegisterView.as_view(), name="register"),
+    path("api/login/", CustomTokenObtainPairView.as_view(), name="login"),
+    path("api/refresh/", CustomTokenRefreshView.as_view(), name="refresh"),
+    path("api/logout/", CustomTokenBlacklistView.as_view(), name="logout"),
+    path("api/user/", UserView.as_view(), name="user"),
+    # Password reset endpoints
+    path("api/password-reset/", PasswordResetView.as_view(), name="password-reset"),
+    path("api/password-reset-confirm/", PasswordResetConfirmView.as_view(), name="password-reset-confirm"),
+    # Email verification endpoints
+    path("api/verify-email/", EmailVerificationView.as_view(), name="verify-email"),
+    path("api/send-verification-email/", SendVerificationEmailView.as_view(), name="send-verification-email"),
 ]
+
+if settings.DEBUG:
+    urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)

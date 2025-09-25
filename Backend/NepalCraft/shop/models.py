@@ -15,6 +15,7 @@ class Product(models.Model):
     price = models.DecimalField(max_digits=10, decimal_places=2)
     description = models.TextField(blank=True)
     image_url = models.URLField(blank=True)
+    image = models.ImageField(upload_to="products/", null=True, blank=True)
     artisan_name = models.CharField(max_length=120, blank=True)
     rating = models.DecimalField(max_digits=3, decimal_places=2, default=0)
     in_stock = models.PositiveIntegerField(default=0)

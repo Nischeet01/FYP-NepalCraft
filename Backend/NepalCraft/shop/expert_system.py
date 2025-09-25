@@ -295,6 +295,7 @@ class ExpertSystem:
                 'price': str(product.price),
                 'description': product.description,
                 'image_url': product.image_url,
+                'image': (product.image.url if getattr(product, 'image', None) else None),
                 'artisan_name': product.artisan_name,
                 'rating': str(product.rating),
                 'in_stock': product.in_stock,

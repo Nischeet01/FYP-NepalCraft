@@ -15,6 +15,7 @@ export default function Register() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [passwordConfirm, setPasswordConfirm] = useState('');
+  const [role, setRole] = useState<'artisan' | 'customer'>('customer');
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   
@@ -113,6 +114,11 @@ export default function Register() {
     e.preventDefault();
     setError(null);
     
+    // Prevent multiple submissions
+    if (loading) {
+      return;
+    }
+    
     // Check if form is valid before submission
     if (!isFormValid) {
       setError('Please fix the errors below before submitting');
@@ -120,12 +126,19 @@ export default function Register() {
     }
     
     setLoading(true);
+    setError(null); // Clear any previous errors
     try {
-      await register(username, email, password);
+      await register(username, email, password, passwordConfirm, role);
       toast({
         title: "Registration Successful!",
-        description: "Please check your email to verify your account before logging in.",
+        description: "Your account has been created. You can now log in.",
       });
+      // Clear the form
+      setUsername('');
+      setEmail('');
+      setPassword('');
+      setPasswordConfirm('');
+      setRole('customer');
       navigate('/login', { replace: true });
     } catch (err) {
       const errorMessage = err instanceof Error ? err.message : 'Registration failed';
@@ -191,6 +204,26 @@ export default function Register() {
               {emailError && (
                 <p className="text-red-500 text-xs mt-1">{emailError}</p>
               )}
+            </div>
+
+            {/* Role Selection Field */}
+            <div>
+              <label className="block text-sm font-medium mb-1">Account Type</label>
+              <select 
+                className="w-full border rounded p-2 border-gray-300 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+                value={role} 
+                onChange={e => setRole(e.target.value as 'artisan' | 'customer')}
+                required
+              >
+                <option value="customer">Customer - Browse and purchase products</option>
+                <option value="artisan">Artisan - Create and sell your crafts</option>
+              </select>
+              <p className="text-xs text-gray-500 mt-1">
+                {role === 'customer' 
+                  ? 'As a customer, you can browse and purchase handmade products from artisans.'
+                  : 'As an artisan, you can create and manage your own product listings.'
+                }
+              </p>
             </div>
 
             {/* Password Field with Strength Indicator */}

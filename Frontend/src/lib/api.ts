@@ -31,7 +31,10 @@ export interface Product {
   description: string;
   image_url: string;
   image?: string | null;
+  artisan: number | null;
   artisan_name: string;
+  artisan_username?: string;
+  artisan_profile_picture?: string | null;
   rating: string;        // DRF DecimalField => string
   in_stock: number;
   category: Category;
@@ -69,7 +72,7 @@ export async function postJSON(endpoint: string, data: any) {
 
 
 export async function getJSON(endpoint: string) {
-  const res = await fetch(`${import.meta.env.VITE_API_BASE}${endpoint}`);
+  const res = await fetch(`${API_BASE}${endpoint}`);
   if (!res.ok) {
     throw new Error(`Error ${res.status}`);
   }
@@ -122,6 +125,17 @@ export interface AuthUser {
   id: number;
   username: string;
   email: string;
+  role: 'admin' | 'artisan' | 'customer';
+}
+
+export interface ArtisanProfile {
+  username: string;
+  bio: string;
+  profile_picture?: string | null;
+  location: string;
+  facebook_link: string;
+  instagram_link: string;
+  joined_at: string;
 }
 
 export interface LoginCredentials {
@@ -133,6 +147,8 @@ export interface RegisterData {
   username: string;
   email: string;
   password: string;
+  password_confirm: string;
+  role: 'artisan' | 'customer';
 }
 
 // Helper function to get auth headers
@@ -174,17 +190,32 @@ export const registerUser = async (data: RegisterData): Promise<{ message: strin
 
   if (!response.ok) {
     const errorData = await response.json().catch(() => ({}));
+    
     if (errorData.username) {
-      throw new Error(`Username: ${errorData.username[0]}`);
+      const usernameError = Array.isArray(errorData.username) ? errorData.username[0] : errorData.username;
+      if (usernameError.includes('already exists')) {
+        throw new Error('Username already exists. Please choose a different username.');
+      }
+      throw new Error(`Username: ${usernameError}`);
     }
     if (errorData.email) {
-      throw new Error(`Email: ${errorData.email[0]}`);
+      const emailError = Array.isArray(errorData.email) ? errorData.email[0] : errorData.email;
+      if (emailError.includes('already exists')) {
+        throw new Error('Email already exists. Please use a different email address.');
+      }
+      throw new Error(`Email: ${emailError}`);
     }
     if (errorData.password) {
-      throw new Error(`Password: ${errorData.password[0]}`);
+      throw new Error(`Password: ${Array.isArray(errorData.password) ? errorData.password[0] : errorData.password}`);
+    }
+    if (errorData.role) {
+      throw new Error(`Role: ${Array.isArray(errorData.role) ? errorData.role[0] : errorData.role}`);
     }
     if (errorData.non_field_errors) {
-      throw new Error(errorData.non_field_errors[0]);
+      throw new Error(Array.isArray(errorData.non_field_errors) ? errorData.non_field_errors[0] : errorData.non_field_errors);
+    }
+    if (errorData.detail) {
+      throw new Error(errorData.detail);
     }
     const text = await response.text().catch(() => '');
     throw new Error(text || response.statusText);
@@ -317,3 +348,107 @@ export const sendVerificationEmail = async (email: string): Promise<{ message: s
 
   return response.json();
 };
+
+// Product creation with multipart form data
+export const createProduct = async (formData: FormData): Promise<Product> => {
+  const token = localStorage.getItem('token');
+  if (!token) {
+    throw new Error('No authentication token found');
+  }
+
+  const response = await fetch(`${API_BASE}/api/products/`, {
+    method: 'POST',
+    headers: {
+      'Authorization': `Bearer ${token}`
+    },
+    body: formData
+  });
+
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    throw new Error(errorData.detail || errorData.message || 'Failed to create product');
+  }
+
+  return response.json();
+};
+
+export async function postCoCreate(data: FormData) {
+  const res = await fetch(`${API_BASE}/api/co-create/`, {
+    method: "POST",
+    body: data,
+  });
+  if (!res.ok) throw new Error("Failed to submit idea");
+  return res.json();
+}
+
+// Stories API
+export const getStories = () => api<any>(`/api/stories/`);
+export const getArtisanStories = (username: string) => api<any>(`/api/stories/?artisan=${encodeURIComponent(username)}`);
+export async function postStory(formData: FormData) {
+  const res = await fetch(`${API_BASE}/api/stories/`, {
+    method: "POST",
+    headers: {
+      ...getAuthHeaders(),
+    },
+    body: formData,
+  });
+  if (!res.ok) {
+    // Try to surface DRF error messages if available
+    try {
+      const data = await res.json();
+      const detail = (data && (data.detail || data.error || data.message)) as string | undefined;
+      throw new Error(detail || `Failed to post story (HTTP ${res.status})`);
+    } catch (_) {
+      const text = await res.text().catch(() => "");
+      throw new Error(text || `Failed to post story (HTTP ${res.status})`);
+    }
+  }
+  // On success DRF returns 201 + JSON object
+  return res.json();
+}
+
+// Artisan profile API
+export async function getMyArtisanProfile(): Promise<ArtisanProfile> {
+  const res = await fetch(`${API_BASE}/api/artisan-profile/me/`, {
+    headers: {
+      ...getAuthHeaders(),
+    },
+  });
+  if (!res.ok) throw new Error('Failed to load profile');
+  return res.json();
+}
+
+export async function updateMyArtisanProfile(form: FormData): Promise<ArtisanProfile> {
+  const res = await fetch(`${API_BASE}/api/artisan-profile/me/`, {
+    method: 'PUT',
+    headers: {
+      ...getAuthHeaders(),
+      // Note: do NOT set Content-Type for FormData
+    } as any,
+    body: form,
+  });
+  if (!res.ok) throw new Error('Failed to update profile');
+  return res.json();
+}
+
+// Get artisan profile by username
+export async function getArtisanProfile(username: string): Promise<ArtisanProfile> {
+  const res = await fetch(`${API_BASE}/api/artisan-profile/${username}/`);
+  if (!res.ok) throw new Error('Failed to load artisan profile');
+  return res.json();
+}
+
+// Get products by artisan username
+export const getProductsByArtisan = (username: string) => 
+  api<Product[]>(`/api/products/?artisan=${encodeURIComponent(username)}`);
+
+// Helper function to get artisan profile picture URL
+export function artisanProfileImageSrc(profile: ArtisanProfile): string {
+  const placeholder = "/placeholder.svg";
+  if (!profile.profile_picture) return placeholder;
+  if (profile.profile_picture.startsWith("http://") || profile.profile_picture.startsWith("https://")) {
+    return profile.profile_picture;
+  }
+  const normalized = profile.profile_picture.startsWith("/") ? profile.profile_picture : `/${profile.profile_picture}`;
+  return `${API_BASE}${normalized}`;
+}

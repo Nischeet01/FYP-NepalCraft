@@ -1,8 +1,10 @@
 from rest_framework import viewsets, mixins, status
+from rest_framework.parsers import MultiPartParser, FormParser
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework.views import APIView
-from rest_framework.permissions import IsAuthenticated, AllowAny
+from rest_framework.permissions import IsAuthenticated, AllowAny, BasePermission
+from rest_framework.exceptions import PermissionDenied
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView, TokenBlacklistView
 from django.contrib.auth.models import User
 from django.contrib.auth.tokens import default_token_generator
@@ -11,20 +13,79 @@ from django.utils.encoding import force_bytes, force_str
 from django.core.mail import send_mail
 from django.conf import settings
 from django.http import JsonResponse
-from django.db.models import Q
-from .models import Category, Product, CoCreateRequest
+from django.db.models import Q, Value, CharField
+from django.db.models.functions import Concat, Coalesce
+from .models import Category, Product, CoCreateRequest, UserProfile, ArtisanProfile, ArtisanStory
 from .serializers import (
-    CategorySerializer, ProductSerializer, CoCreateRequestSerializer, 
-    UserSerializer, RegisterSerializer, PasswordResetSerializer,
-    PasswordResetConfirmSerializer, EmailVerificationSerializer
+    CategorySerializer, ProductSerializer, ProductCreateSerializer, ProductUpdateSerializer, CoCreateRequestSerializer, 
+    ArtisanSuggestionSerializer, UserSerializer, RegisterSerializer, PasswordResetSerializer,
+    PasswordResetConfirmSerializer, EmailVerificationSerializer, ArtisanProfileSerializer, ArtisanStorySerializer
 )
 from .expert_system import ExpertSystem
 
+# Custom Permission Classes
+class IsAdminOrReadOnly(BasePermission):
+    """
+    Custom permission to only allow admins to edit objects.
+    """
+    def has_permission(self, request, view):
+        # Read permissions are allowed to any request,
+        # so we'll always allow GET, HEAD or OPTIONS requests.
+        if request.method in ['GET', 'HEAD', 'OPTIONS']:
+            return True
+        
+        # Write permissions are only allowed to admin users.
+        return (request.user and 
+                request.user.is_authenticated and 
+                hasattr(request.user, 'profile') and 
+                request.user.profile.is_admin)
+
+class IsArtisanOrAdmin(BasePermission):
+    """
+    Custom permission to only allow artisans and admins to create/edit products.
+    """
+    def has_permission(self, request, view):
+        if not (request.user and request.user.is_authenticated):
+            return False
+        
+        if not hasattr(request.user, 'profile'):
+            return False
+            
+        return request.user.profile.is_artisan or request.user.profile.is_admin
+
+class IsAdmin(BasePermission):
+    """
+    Custom permission to only allow admin users.
+    """
+    def has_permission(self, request, view):
+        return (request.user and 
+                request.user.is_authenticated and 
+                hasattr(request.user, 'profile') and 
+                request.user.profile.is_admin)
+
 class ProductViewSet(viewsets.ModelViewSet):   
-    serializer_class = ProductSerializer
+    permission_classes = [IsArtisanOrAdmin]
+
+    def get_serializer_class(self):
+        if self.action == 'create':
+            return ProductCreateSerializer
+        elif self.action in ['update', 'partial_update']:
+            return ProductUpdateSerializer
+        return ProductSerializer
 
     def get_queryset(self):
-        qs = Product.objects.select_related("category").all().order_by("id")
+        qs = Product.objects.select_related("category", "artisan", "artisan__artisan_profile").all().order_by("-id")
+        
+        # Filter by artisan if mine=true parameter is provided
+        mine = self.request.query_params.get("mine")
+        if mine and self.request.user.is_authenticated:
+            qs = qs.filter(artisan=self.request.user)
+        
+        # Filter by artisan username
+        artisan = self.request.query_params.get("artisan")
+        if artisan:
+            qs = qs.filter(artisan__username=artisan)
+        
         cat = self.request.query_params.get("category")
         if cat and cat != "all":
             qs = qs.filter(category__slug=cat)
@@ -32,15 +93,145 @@ class ProductViewSet(viewsets.ModelViewSet):
         if q:
             qs = qs.filter(name__icontains=q)
         return qs
+    
+    def get_permissions(self):
+        """
+        Instantiates and returns the list of permissions that this view requires.
+        """
+        if self.action in ['list', 'retrieve']:
+            permission_classes = [AllowAny]  # Anyone can view products
+        else:
+            permission_classes = [IsArtisanOrAdmin]  # Only artisans and admins can create/edit/delete
+        return [permission() for permission in permission_classes]
+    
+    def perform_create(self, serializer):
+        # The artisan is automatically set in the serializer's create method
+        serializer.save()
+    
+    def perform_update(self, serializer):
+        # Only allow artisans to edit their own products
+        if self.request.user == serializer.instance.artisan:
+            serializer.save()
+        else:
+            raise PermissionDenied("You can only edit your own products.")
+    
+    def perform_destroy(self, instance):
+        # Only allow artisans to delete their own products
+        if self.request.user == instance.artisan:
+            instance.delete()
+        else:
+            raise PermissionDenied("You can only delete your own products.")
 
 
 class CategoryViewSet(viewsets.ModelViewSet):   
     queryset = Category.objects.all().order_by("id")
     serializer_class = CategorySerializer
+    permission_classes = [IsAdminOrReadOnly]
 
 class CoCreateRequestViewSet(viewsets.ModelViewSet):
-    queryset = CoCreateRequest.objects.all()
+    queryset = CoCreateRequest.objects.all().order_by('-created_at')
     serializer_class = CoCreateRequestSerializer
+    permission_classes = [AllowAny]
+    parser_classes = [MultiPartParser, FormParser]
+
+class ArtisanProfileViewSet(viewsets.ViewSet):
+    parser_classes = [MultiPartParser, FormParser]
+
+    def get_profile(self, user: User):
+        # Ensure profile exists for artisans
+        if not hasattr(user, 'profile') or not user.profile.is_artisan:
+            raise PermissionDenied("Only artisans have editable profiles.")
+        profile, _ = ArtisanProfile.objects.get_or_create(user=user)
+        return profile
+
+    def list(self, request):
+        return Response(status=status.HTTP_405_METHOD_NOT_ALLOWED)
+
+    @action(detail=False, methods=['get', 'put'], url_path='me', permission_classes=[IsAuthenticated])
+    def me(self, request):
+        profile = self.get_profile(request.user)
+        if request.method == 'GET':
+            return Response(ArtisanProfileSerializer(profile).data)
+        # PUT update
+        serializer = ArtisanProfileSerializer(profile, data=request.data, partial=True)
+        if serializer.is_valid():
+            serializer.save()
+            return Response(serializer.data)
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+    def retrieve(self, request, pk=None):
+        # pk will be username via router with lookup_field override in urls
+        try:
+            user = User.objects.get(username=pk)
+        except User.DoesNotExist:
+            return Response({'detail': 'User not found'}, status=status.HTTP_404_NOT_FOUND)
+        if not hasattr(user, 'profile') or not user.profile.is_artisan:
+            return Response({'detail': 'Not an artisan'}, status=status.HTTP_404_NOT_FOUND)
+        profile, _ = ArtisanProfile.objects.get_or_create(user=user)
+        return Response(ArtisanProfileSerializer(profile).data)
+
+
+class ArtisanSearchView(APIView):
+    permission_classes = [AllowAny]
+
+    def get(self, request):
+        term = request.query_params.get('search', '').strip()
+        if not term:
+            return Response([], status=status.HTTP_200_OK)
+
+        queryset = (
+            User.objects
+            .select_related('artisan_profile', 'profile')
+            .annotate(
+                full_name_value=Concat(
+                    Coalesce('first_name', Value('')),
+                    Value(' '),
+                    Coalesce('last_name', Value('')),
+                    output_field=CharField(),
+                )
+            )
+            .filter(profile__role='artisan')
+            .filter(
+                Q(username__icontains=term)
+                | Q(first_name__icontains=term)
+                | Q(last_name__icontains=term)
+                | Q(full_name_value__icontains=term)
+            )
+            .order_by('username')[:10]
+        )
+
+        serializer = ArtisanSuggestionSerializer(queryset, many=True, context={'request': request})
+        return Response(serializer.data)
+
+
+class ArtisanStoryViewSet(viewsets.ModelViewSet):
+    queryset = ArtisanStory.objects.select_related('artisan').all()
+    serializer_class = ArtisanStorySerializer
+    parser_classes = [MultiPartParser, FormParser]
+
+    def get_permissions(self):
+        if self.action in ['list', 'retrieve']:
+            return [AllowAny()]
+        return [IsAuthenticated()]
+
+    def get_queryset(self):
+        qs = super().get_queryset().order_by('-created_at')
+        username = self.request.query_params.get('artisan')
+        if username:
+            qs = qs.filter(artisan__username=username)
+        return qs
+
+    def perform_create(self, serializer):
+        # Only artisans can create
+        if not hasattr(self.request.user, 'profile') or not self.request.user.profile.is_artisan:
+            raise PermissionDenied("Only artisans can post stories.")
+        serializer.save(artisan=self.request.user)
+
+    def destroy(self, request, *args, **kwargs):
+        instance = self.get_object()
+        if instance.artisan != request.user:
+            raise PermissionDenied("You can only delete your own stories.")
+        return super().destroy(request, *args, **kwargs)
 
 class QuizRecommendationViewSet(viewsets.ViewSet):
     """
@@ -230,20 +421,24 @@ class RegisterView(APIView):
             user = serializer.save()
             
             # Send verification email
-            token = default_token_generator.make_token(user)
-            uid = urlsafe_base64_encode(force_bytes(user.pk))
-            verification_url = f"{settings.FRONTEND_URL}/verify-email/{uid}/{token}/"
-            
-            send_mail(
-                'Welcome to NepalCraft - Verify Your Email',
-                f'Thank you for registering! Please click the link to verify your email: {verification_url}',
-                settings.DEFAULT_FROM_EMAIL,
-                [user.email],
-                fail_silently=False,
-            )
+            try:
+                token = default_token_generator.make_token(user)
+                uid = urlsafe_base64_encode(force_bytes(user.pk))
+                verification_url = f"{settings.FRONTEND_URL}/verify-email/{uid}/{token}/"
+                
+                send_mail(
+                    'Welcome to NepalCraft - Verify Your Email',
+                    f'Thank you for registering! Please click the link to verify your email: {verification_url}',
+                    settings.DEFAULT_FROM_EMAIL,
+                    [user.email],
+                    fail_silently=False,
+                )
+            except Exception as e:
+                # Don't fail registration if email fails
+                pass
             
             return Response({
-                'message': 'User created successfully. Please check your email to verify your account.',
+                'message': 'User created successfully. You can now log in.',
                 'user': UserSerializer(user).data
             }, status=status.HTTP_201_CREATED)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)

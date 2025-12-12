@@ -6,9 +6,12 @@ interface AuthContextValue {
   token: string | null;
   loading: boolean;
   login: (username: string, password: string) => Promise<void>;
-  register: (username: string, email: string, password: string) => Promise<void>;
+  register: (username: string, email: string, password: string, passwordConfirm: string, role: 'artisan' | 'customer') => Promise<void>;
   logout: () => Promise<void>;
   getUser: () => Promise<void>;
+  isAdmin: () => boolean;
+  isArtisan: () => boolean;
+  isCustomer: () => boolean;
 }
 
 const AuthContext = createContext<AuthContextValue>({
@@ -19,6 +22,9 @@ const AuthContext = createContext<AuthContextValue>({
   register: async () => {},
   logout: async () => {},
   getUser: async () => {},
+  isAdmin: () => false,
+  isArtisan: () => false,
+  isCustomer: () => false,
 });
 
 export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
@@ -117,10 +123,10 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     startTokenRefresh();
   }, [getUser]);
 
-  const handleRegister = useCallback(async (username: string, email: string, password: string) => {
-    await registerUser({ username, email, password });
-    await handleLogin(username, password);
-  }, [handleLogin]);
+  const handleRegister = useCallback(async (username: string, email: string, password: string, passwordConfirm: string, role: 'artisan' | 'customer') => {
+    await registerUser({ username, email, password, password_confirm: passwordConfirm, role });
+    // Don't auto-login after registration since account needs email verification
+  }, []);
 
   const handleLogout = useCallback(async () => {
     stopTokenRefresh();
@@ -136,6 +142,19 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     setRefresh(null);
   }, [refresh]);
 
+  // Role helper functions
+  const isAdmin = useCallback(() => {
+    return user?.role === 'admin';
+  }, [user]);
+
+  const isArtisan = useCallback(() => {
+    return user?.role === 'artisan';
+  }, [user]);
+
+  const isCustomer = useCallback(() => {
+    return user?.role === 'customer';
+  }, [user]);
+
   const value = useMemo(() => ({
     user,
     token,
@@ -144,7 +163,10 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     register: handleRegister,
     logout: handleLogout,
     getUser,
-  }), [user, token, loading, handleLogin, handleRegister, handleLogout, getUser]);
+    isAdmin,
+    isArtisan,
+    isCustomer,
+  }), [user, token, loading, handleLogin, handleRegister, handleLogout, getUser, isAdmin, isArtisan, isCustomer]);
 
   return (
     <AuthContext.Provider value={value}>

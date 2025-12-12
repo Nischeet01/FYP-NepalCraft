@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { Menu, X, ShoppingBag, User, LogOut } from 'lucide-react';
+import { Menu, X, ShoppingBag, User, LogOut, Settings, Package, Plus, Sparkles, Grid3X3 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useCart } from "@/context/CartContext";
 import { useAuth } from "@/context/AuthContext";
@@ -16,7 +16,7 @@ const Navigation = () => {
   const location = useLocation();
   const navigate = useNavigate();
   const { cart, itemCount } = useCart();
-  const { user, logout } = useAuth();
+  const { user, logout, isAdmin, isArtisan, isCustomer } = useAuth();
 
 
   const navItems = [
@@ -32,10 +32,23 @@ const Navigation = () => {
 
   const handleGetStarted = () => {
     if (user) {
-      navigate('/profile');
+      if (isAdmin()) {
+        navigate('/admin');
+      } else if (isArtisan()) {
+        navigate('/my-products');
+      } else {
+        navigate('/profile');
+      }
     } else {
       navigate('/login');
     }
+  };
+
+  const getButtonText = () => {
+    if (!user) return 'Get Started';
+    if (isAdmin()) return 'Admin Panel';
+    if (isArtisan()) return 'My Dashboard';
+    return user.username;
   };
 
   const handleLogout = async () => {
@@ -92,7 +105,7 @@ const Navigation = () => {
                 <DropdownMenuTrigger asChild>
                   <Button variant="default" size="sm" className="nepal-gradient">
                     <User className="h-4 w-4 mr-2" />
-                    {user.username}
+                    {getButtonText()}
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
@@ -100,6 +113,28 @@ const Navigation = () => {
                     <User className="h-4 w-4 mr-2" />
                     Profile
                   </DropdownMenuItem>
+                  {isArtisan() && (
+                    <>
+                      <DropdownMenuItem onClick={() => navigate('/add-product')} className="text-primary focus:text-primary">
+                        <Plus className="h-4 w-4 mr-2" />
+                        Add Product
+                      </DropdownMenuItem>
+                      <DropdownMenuItem onClick={() => navigate('/my-products')}>
+                        <Grid3X3 className="h-4 w-4 mr-2" />
+                        My Products
+                      </DropdownMenuItem>
+                      <DropdownMenuItem onClick={() => navigate('/dashboard')}>
+                        <Package className="h-4 w-4 mr-2" />
+                        Dashboard
+                      </DropdownMenuItem>
+                    </>
+                  )}
+                  {isAdmin() && (
+                    <DropdownMenuItem onClick={() => navigate('/admin')}>
+                      <Settings className="h-4 w-4 mr-2" />
+                      Admin Panel
+                    </DropdownMenuItem>
+                  )}
                   <DropdownMenuItem onClick={handleLogout}>
                     <LogOut className="h-4 w-4 mr-2" />
                     Logout
@@ -173,8 +208,62 @@ const Navigation = () => {
                       }}
                     >
                       <User className="h-4 w-4 mr-2" />
-                      {user.username}
+                      Profile
                     </Button>
+                    {isArtisan() && (
+                      <>
+                        <Button 
+                          variant="outline" 
+                          size="sm" 
+                          className="w-full border-primary text-primary hover:bg-muted"
+                          onClick={() => {
+                            navigate('/add-product');
+                            setIsMobileMenuOpen(false);
+                          }}
+                        >
+                          <Plus className="h-4 w-4 mr-2" />
+                          Add Product
+                        </Button>
+                        <Button 
+                          variant="outline" 
+                          size="sm" 
+                          className="w-full"
+                          onClick={() => {
+                            navigate('/my-products');
+                            setIsMobileMenuOpen(false);
+                          }}
+                        >
+                          <Grid3X3 className="h-4 w-4 mr-2" />
+                          My Products
+                        </Button>
+                        <Button 
+                          variant="outline" 
+                          size="sm" 
+                          className="w-full"
+                          onClick={() => {
+                            navigate('/dashboard');
+                            setIsMobileMenuOpen(false);
+                          }}
+                        >
+                          <Package className="h-4 w-4 mr-2" />
+                          Dashboard
+                        </Button>
+                      </>
+                    )}
+                    {isAdmin() && (
+                      <Button 
+                        variant="outline" 
+                        size="sm" 
+                        className="w-full"
+                        onClick={() => {
+                          navigate('/admin');
+                          setIsMobileMenuOpen(false);
+                        }}
+                      >
+                        <Settings className="h-4 w-4 mr-2" />
+                        Admin Panel
+                      </Button>
+                    )}
                     <Button 
                       variant="outline" 
                       size="sm" 

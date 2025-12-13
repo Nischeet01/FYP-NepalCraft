@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { Menu, X, ShoppingBag, User, LogOut, Settings, Package, Plus, Sparkles, Grid3X3 } from 'lucide-react';
+import { Menu, X, ShoppingBag, User, LogOut, Settings, Package, Plus, Sparkles, Grid3X3, Bell } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useCart } from "@/context/CartContext";
 import { useAuth } from "@/context/AuthContext";
+import { usePendingRequests } from "@/hooks/use-pending-requests";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -17,6 +18,7 @@ const Navigation = () => {
   const navigate = useNavigate();
   const { cart, itemCount } = useCart();
   const { user, logout, isAdmin, isArtisan, isCustomer } = useAuth();
+  const { pendingCount } = usePendingRequests();
 
 
   const navItems = [
@@ -35,7 +37,7 @@ const Navigation = () => {
       if (isAdmin()) {
         navigate('/admin');
       } else if (isArtisan()) {
-        navigate('/my-products');
+        navigate('/dashboard');
       } else {
         navigate('/profile');
       }
@@ -47,7 +49,7 @@ const Navigation = () => {
   const getButtonText = () => {
     if (!user) return 'Get Started';
     if (isAdmin()) return 'Admin Panel';
-    if (isArtisan()) return 'My Dashboard';
+    if (isArtisan()) return 'My Requests';
     return user.username;
   };
 
@@ -123,9 +125,14 @@ const Navigation = () => {
                         <Grid3X3 className="h-4 w-4 mr-2" />
                         My Products
                       </DropdownMenuItem>
-                      <DropdownMenuItem onClick={() => navigate('/dashboard')}>
-                        <Package className="h-4 w-4 mr-2" />
-                        Dashboard
+                      <DropdownMenuItem onClick={() => navigate('/dashboard')} className="relative">
+                        <Bell className="h-4 w-4 mr-2" />
+                        Requests
+                        {pendingCount > 0 && (
+                          <span className="absolute right-2 bg-red-600 text-white text-xs rounded-full px-1.5 py-0.5 leading-none min-w-[1.25rem] text-center">
+                            {pendingCount > 99 ? '99+' : pendingCount}
+                          </span>
+                        )}
                       </DropdownMenuItem>
                     </>
                   )}
@@ -239,14 +246,19 @@ const Navigation = () => {
                         <Button 
                           variant="outline" 
                           size="sm" 
-                          className="w-full"
+                          className="w-full relative"
                           onClick={() => {
                             navigate('/dashboard');
                             setIsMobileMenuOpen(false);
                           }}
                         >
-                          <Package className="h-4 w-4 mr-2" />
-                          Dashboard
+                          <Bell className="h-4 w-4 mr-2" />
+                          Requests
+                          {pendingCount > 0 && (
+                            <span className="absolute -top-1 -right-1 bg-red-600 text-white text-xs rounded-full px-1.5 py-0.5 leading-none min-w-[1.25rem] text-center">
+                              {pendingCount > 99 ? '99+' : pendingCount}
+                            </span>
+                          )}
                         </Button>
                       </>
                     )}

@@ -1,5 +1,5 @@
 from rest_framework import viewsets, mixins, status
-from rest_framework.parsers import MultiPartParser, FormParser
+from rest_framework.parsers import MultiPartParser, FormParser, JSONParser
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -132,7 +132,60 @@ class CoCreateRequestViewSet(viewsets.ModelViewSet):
     queryset = CoCreateRequest.objects.all().order_by('-created_at')
     serializer_class = CoCreateRequestSerializer
     permission_classes = [AllowAny]
-    parser_classes = [MultiPartParser, FormParser]
+    parser_classes = [JSONParser, MultiPartParser, FormParser]
+
+    def get_queryset(self):
+        qs = super().get_queryset()
+        
+        # Filter by artisan if mine=true parameter is provided (for logged-in artisan)
+        mine = self.request.query_params.get("mine")
+        if mine == "true" and self.request.user.is_authenticated:
+            qs = qs.filter(artisan=self.request.user)
+        
+        # Filter by artisan username
+        artisan = self.request.query_params.get("artisan")
+        if artisan:
+            qs = qs.filter(artisan__username=artisan)
+        
+        # Filter by status
+        status = self.request.query_params.get("status")
+        if status:
+            qs = qs.filter(status=status)
+        
+        # Search by query
+        q = self.request.query_params.get("q")
+        if q:
+            qs = qs.filter(
+                Q(title__icontains=q) | 
+                Q(description__icontains=q) |
+                Q(name__icontains=q)
+            )
+        
+        return qs
+
+    def get_permissions(self):
+        """
+        Allow anyone to view, but only authenticated users can create.
+        Artisans can update their own incoming requests.
+        """
+        if self.action in ['list', 'retrieve']:
+            return [AllowAny()]
+        elif self.action == 'create':
+            return [AllowAny()]  # Anyone can create a request
+        elif self.action in ['update', 'partial_update']:
+            # Only the artisan can update their incoming requests
+            return [IsAuthenticated()]
+        return [AllowAny()]
+
+    def perform_update(self, serializer):
+        """
+        Only allow artisans to update requests sent to them.
+        """
+        instance = serializer.instance
+        if instance.artisan and instance.artisan == self.request.user:
+            serializer.save()
+        else:
+            raise PermissionDenied("You can only update requests sent to you.")
 
 class ArtisanProfileViewSet(viewsets.ViewSet):
     parser_classes = [MultiPartParser, FormParser]

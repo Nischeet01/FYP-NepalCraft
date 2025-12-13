@@ -381,6 +381,32 @@ export async function postCoCreate(data: FormData) {
   return res.json();
 }
 
+// Get co-create requests for the logged-in artisan
+export async function getMyCoCreateRequests() {
+  const res = await fetch(`${API_BASE}/api/co-create/?mine=true`, {
+    headers: getAuthHeaders(),
+  });
+  if (!res.ok) throw new Error("Failed to load requests");
+  return res.json();
+}
+
+// Update co-create request status (accept/reject)
+export async function updateCoCreateRequest(id: number, status: 'accepted' | 'rejected') {
+  const res = await fetch(`${API_BASE}/api/co-create/${id}/`, {
+    method: "PATCH",
+    headers: {
+      "Content-Type": "application/json",
+      ...getAuthHeaders(),
+    },
+    body: JSON.stringify({ status }),
+  });
+  if (!res.ok) {
+    const error = await res.json().catch(() => ({}));
+    throw new Error(error.detail || error.message || "Failed to update request");
+  }
+  return res.json();
+}
+
 // Stories API
 export const getStories = () => api<any>(`/api/stories/`);
 export const getArtisanStories = (username: string) => api<any>(`/api/stories/?artisan=${encodeURIComponent(username)}`);

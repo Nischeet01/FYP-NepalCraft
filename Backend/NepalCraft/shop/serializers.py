@@ -64,7 +64,15 @@ class CoCreateRequestSerializer(serializers.ModelSerializer):
             'requester',
             'created_at',
         ]
-        read_only_fields = ['status', 'artisan_username', 'requester', 'created_at']
+        read_only_fields = ['artisan_username', 'requester', 'created_at']
+    
+    def validate_status(self, value):
+        """Validate that status is one of the allowed choices."""
+        if value not in ['pending', 'accepted', 'rejected']:
+            raise serializers.ValidationError(
+                "Status must be one of: pending, accepted, rejected"
+            )
+        return value
 
 
 class ArtisanSuggestionSerializer(serializers.ModelSerializer):

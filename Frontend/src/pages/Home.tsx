@@ -2,38 +2,18 @@ import { Link } from 'react-router-dom';
 import { ArrowRight, Star, Users, Award } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
+import { useQuery } from '@tanstack/react-query';
+import { getProducts, Product, productImageSrc } from '@/lib/api';
 import heroImage from '@/assets/hero-craftsmanship.jpg';
-import dhakaTopi from '@/assets/dhaka-topi.jpg';
-import woodenBowls from '@/assets/wooden-bowls.jpg';
-import loktaJournal from '@/assets/lokta-journal.jpg';
 
 const Home = () => {
-  const featuredCrafts = [
-    {
-      id: 1,
-      name: 'Handwoven Dhaka Topi',
-      price: '$45',
-      image: dhakaTopi,
-      artisan: 'Kamala Devi',
-      category: 'Traditional Wear',
-    },
-    {
-      id: 2,
-      name: 'Carved Wooden Bowl',
-      price: '$28',
-      image: woodenBowls,
-      artisan: 'Bhim Bahadur',
-      category: 'Home Decor',
-    },
-    {
-      id: 3,
-      name: 'Lokta Paper Journal',
-      price: '$22',
-      image: loktaJournal,
-      artisan: 'Sita Sharma',
-      category: 'Stationery',
-    },
-  ];
+  const { data: products, isLoading } = useQuery<Product[]>({
+    queryKey: ['products'],
+    queryFn: getProducts,
+  });
+
+  // Get first 3 products for featured section
+  const featuredCrafts = products?.slice(0, 3) || [];
 
   const stats = [
     { icon: Users, value: '500+', label: 'Artisans' },
@@ -112,36 +92,53 @@ const Home = () => {
             </p>
           </div>
 
-          <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8">
-            {featuredCrafts.map((craft) => (
-              <Card key={craft.id} className="nepal-card group cursor-pointer">
-                <CardContent className="p-0">
-                  <div className="aspect-square rounded-t-lg mb-4 overflow-hidden">
-                    <img 
-                      src={craft.image} 
-                      alt={craft.name}
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                    />
-                  </div>
-                  <div className="p-6 space-y-3">
-                    <div className="flex items-center justify-between">
-                      <span className="text-sm text-secondary font-medium">{craft.category}</span>
-                      <span className="text-lg font-bold text-primary">{craft.price}</span>
-                    </div>
-                    <h3 className="text-xl font-playfair font-semibold text-primary">
-                      {craft.name}
-                    </h3>
-                    <p className="text-sm text-muted-foreground">
-                      Crafted by {craft.artisan}
-                    </p>
-                    <Button variant="outline" className="w-full group-hover:nepal-gradient group-hover:text-white">
-                      View Story
-                    </Button>
-                  </div>
-                </CardContent>
-              </Card>
-            ))}
-          </div>
+          {isLoading ? (
+            <div className="text-center py-12">
+              <p className="text-muted-foreground">Loading featured crafts...</p>
+            </div>
+          ) : featuredCrafts.length === 0 ? (
+            <div className="text-center py-12">
+              <p className="text-muted-foreground">No products available yet.</p>
+            </div>
+          ) : (
+            <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8">
+              {featuredCrafts.map((product) => (
+                <Card key={product.id} className="nepal-card group cursor-pointer">
+                  <CardContent className="p-0">
+                    <Link to={`/product/${product.id}`}>
+                      <div className="aspect-square rounded-t-lg mb-4 overflow-hidden">
+                        <img 
+                          src={productImageSrc(product)} 
+                          alt={product.name}
+                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                          onError={(e) => { (e.currentTarget as HTMLImageElement).src = "/placeholder.svg"; }}
+                        />
+                      </div>
+                      <div className="p-6 space-y-3">
+                        <div className="flex items-center justify-between">
+                          <span className="text-sm text-secondary font-medium">
+                            {product.category?.name || 'Uncategorized'}
+                          </span>
+                          <span className="text-lg font-bold text-primary">
+                            Rs {product.price}
+                          </span>
+                        </div>
+                        <h3 className="text-xl font-playfair font-semibold text-primary">
+                          {product.name}
+                        </h3>
+                        <p className="text-sm text-muted-foreground">
+                          Crafted by {product.artisan_name || 'Unknown Artisan'}
+                        </p>
+                        <Button variant="outline" className="w-full group-hover:nepal-gradient group-hover:text-white">
+                          View Details
+                        </Button>
+                      </div>
+                    </Link>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          )}
 
           <div className="text-center mt-12">
             <Button variant="outline" size="lg" asChild>
